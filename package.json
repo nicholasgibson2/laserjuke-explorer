@@ -1,0 +1,45 @@
+{
+  "name": "laserjuke-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "node scripts/build-data.mjs",
+    "dev": "npm run data && vite --host 127.0.0.1 --port 5173",
+    "build": "npm run data && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "typecheck": "npm run data && tsc --noEmit",
+    "lint": "eslint .",
+    "format:check": "prettier --check . --ignore-path .gitignore",
+    "format:write": "prettier --write . --ignore-path .gitignore",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
+  },
+  "dependencies": {
+    "@tanstack/react-virtual": "3.14.34",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.19.0",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "csv-parse": "7.0.3",
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.12.0",
+    "prettier": "3.9.9",
+    "typescript": "5.9.2",
+    "typescript-eslint": "8.73.0",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.173.1"
+  },
+  "engines": {
+    "node": ">=24.21.0 <25"
+  }
+}
