@@ -1,0 +1,12 @@
+// Static assets only: the app filters and searches in the browser, so there is no Worker script.
+// Cloudflare's Git integration builds with `npm run build` and deploys dist/.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "laserjuke-explorer",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+  },
+  "observability": { "enabled": false },
+}

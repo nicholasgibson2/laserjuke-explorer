@@ -164,3 +164,11 @@ backup
 normalized.csv
 orig.csv
 data_normalizer.py
+
+# React app
+node_modules/
+dist/
+src/generated/
+.wrangler/
+test-results/
+playwright-report/
