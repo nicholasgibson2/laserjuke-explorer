@@ -11,7 +11,7 @@ function Loader() {
   useEffect(() => {
     // A separate, content-hashed file: browsers keep it until the CSVs change.
     import("./generated/data.json").then(
-      (module) => setData(loadData(module.default as RawData)),
+      (module) => setData(loadData(module.default as unknown as RawData)),
       () => setError(true),
     );
   }, []);

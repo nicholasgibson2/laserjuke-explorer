@@ -2,9 +2,11 @@
 export interface RawData {
   /** [series, reference, month, year, name, country] */
   discs: [string, string, number | null, number | null, string, string | null][];
-  /** [disc index, position, artist, title] */
-  titles: [number, string | null, string | null, string | null][];
+  /** [disc index, position, artist as displayed, title, artists when not just the display name] */
+  titles: [number, string | null, string | null, string | null, string[]?][];
   lists: { name: string; refs: string[] }[];
+  /** Old artist credits and the single artist each is now spelled as (data/artists.csv). */
+  aliases: Record<string, string>;
 }
 
 export interface Disc {
@@ -21,7 +23,10 @@ export interface Row {
   id: number;
   disc: Disc;
   position: string | null;
+  /** The credit as displayed, e.g. "Dr. Dre feat. Snoop Dogg". */
   artist: string | null;
+  /** Each artist in the credit, e.g. ["Dr. Dre", "Snoop Dogg"]; empty without a credit. */
+  artists: string[];
   title: string | null;
 }
 
@@ -30,6 +35,7 @@ export interface Data {
   rows: Row[];
   /** Lists from custom_lists/*.csv, by display name. */
   lists: Map<string, Set<string>>;
+  aliases: Map<string, string>;
 }
 
 export const FILTER_FIELDS = ["series", "country", "artist", "title", "name"] as const;

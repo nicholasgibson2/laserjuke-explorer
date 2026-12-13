@@ -37,7 +37,8 @@ const songKey = (row: Row) => JSON.stringify([row.title, row.artist]);
 
 function summarize(rows: Row[]): number[] {
   return [
-    new Set(rows.map((row) => row.artist)).size,
+    // Each artist of a collab counts; songs without an artist count as one, as before.
+    new Set(rows.flatMap((row) => (row.artists.length ? row.artists : [null]))).size,
     new Set(rows.map(songKey)).size,
     rows.length,
     new Set(rows.map((row) => row.disc.reference)).size,
@@ -77,18 +78,19 @@ function countDiscs(
   }));
 }
 
-/** Count of rows per key, ranked with ties sharing the lowest rank (polars `rank("min")`). */
+/** Count of rows per key (a row can count for several), ranked with ties sharing the lowest rank (polars `rank("min")`). */
 function rank<T extends Omit<Ranked, "rank" | "count">>(
   rows: Row[],
-  pick: (row: Row) => T,
+  pick: (row: Row) => T[],
 ): Ranked[] {
   const counts = new Map<string, { item: T; count: number }>();
   for (const row of rows) {
-    const item = pick(row);
-    const key = JSON.stringify(item);
-    const entry = counts.get(key);
-    if (entry) entry.count++;
-    else counts.set(key, { item, count: 1 });
+    for (const item of pick(row)) {
+      const key = JSON.stringify(item);
+      const entry = counts.get(key);
+      if (entry) entry.count++;
+      else counts.set(key, { item, count: 1 });
+    }
   }
   const sorted = [...counts.values()].sort(
     (a, b) =>
@@ -137,7 +139,9 @@ export function computeStats(rows: Row[], sets: Map<string, Set<string>>): Stats
     byCountry,
     byYear,
     byCountryYear,
-    artists: rank(rows, (row) => ({ artist: row.artist })),
-    songs: rank(rows, (row) => ({ artist: row.artist, title: row.title })),
+    artists: rank<Pick<Ranked, "artist">>(rows, (row) =>
+      row.artists.length ? row.artists.map((artist) => ({ artist })) : [{ artist: null }],
+    ),
+    songs: rank(rows, (row) => [{ artist: row.artist, title: row.title }]),
   };
 }
