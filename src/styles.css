@@ -707,6 +707,13 @@ button {
   position: absolute;
   inset: 0 0 auto;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  --disc-line: inset 0 0 transparent;
+  box-shadow: var(--disc-line);
+}
+
+/* A slightly brighter line where one disc's songs end and the next disc's begin. */
+.table-row.disc-start {
+  --disc-line: inset 0 1px color-mix(in srgb, var(--muted) 45%, var(--border));
 }
 
 .table-row:hover {
@@ -715,7 +722,9 @@ button {
 
 .table-row.match {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  box-shadow: inset 3px 0 var(--accent);
+  box-shadow:
+    inset 3px 0 var(--accent),
+    var(--disc-line);
 }
 
 .table-row.match:hover {
