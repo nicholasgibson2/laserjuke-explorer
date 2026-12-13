@@ -1,4 +1,4 @@
-import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DiscRow } from "../lib/filter";
 import type { Disc, Row, Sort, SortKey } from "../lib/types";
@@ -173,7 +173,7 @@ const COLUMN_WIDTHS: Record<Column["key"], string> = {
   title: "minmax(0, 2fr)",
 };
 
-/** Wider screens: the Streamlit table, sortable by any column. */
+/** Wider screens: the Streamlit table, sortable by any column, scrolling inside its own box. */
 function Table({ view, sets, matches, sort, onSort }: Props) {
   const columns = columnsFor(view.kind);
   const lists = [...sets.keys()];
@@ -182,13 +182,13 @@ function Table({ view, sets, matches, sort, onSort }: Props) {
     ...lists.map(() => "5rem"),
   ].join(" ");
 
-  const [ref, scrollMargin] = useScrollMargin();
+  const scrollRef = useRef<HTMLDivElement>(null);
   const rows = view.rows;
-  const virtualizer = useWindowVirtualizer({
+  const virtualizer = useVirtualizer({
     count: rows.length,
+    getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
-    scrollMargin,
   });
 
   const nextSort = (key: Column["key"]): Sort =>
@@ -199,7 +199,7 @@ function Table({ view, sets, matches, sort, onSort }: Props) {
         : { key, desc: true };
 
   return (
-    <div className="table" role="table" aria-rowcount={rows.length + 1}>
+    <div ref={scrollRef} className="table" role="table" aria-rowcount={rows.length + 1}>
       <div className="table-head" role="row" style={{ gridTemplateColumns: template }}>
         {columns.map((column) => {
           const sorted = sort.key === column.key;
@@ -224,7 +224,7 @@ function Table({ view, sets, matches, sort, onSort }: Props) {
           </div>
         ))}
       </div>
-      <div ref={ref} className="table-body" style={{ height: virtualizer.getTotalSize() }}>
+      <div className="table-body" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((item) => {
           const row = rows[item.index];
           const refs = refsOf(row);
@@ -238,7 +238,7 @@ function Table({ view, sets, matches, sort, onSort }: Props) {
               aria-rowindex={item.index + 2}
               className={`table-row ${matchClass(matches, row.id)}${discStart ? " disc-start" : ""}`}
               style={{
-                transform: `translateY(${item.start - scrollMargin}px)`,
+                transform: `translateY(${item.start}px)`,
                 height: ROW_HEIGHT,
                 gridTemplateColumns: template,
               }}

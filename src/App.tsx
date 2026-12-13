@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Filters } from "./components/Filters";
 import { columnsFor, refsOf, Results, type ViewRows } from "./components/Results";
 import { StatsView } from "./components/StatsView";
@@ -79,18 +79,6 @@ export function App({ data }: { data: Data }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useStoredString(SIDEBAR_KEY);
   const sidebar = wide && sidebarOpen === "1";
-  const toolbarRef = useRef<HTMLDivElement>(null);
-
-  // The table header sticks just under the toolbar, whose height depends on wrapping.
-  useEffect(() => {
-    const toolbar = toolbarRef.current;
-    if (!toolbar) return;
-    const observer = new ResizeObserver(() =>
-      document.documentElement.style.setProperty("--toolbar-height", `${toolbar.offsetHeight}px`),
-    );
-    observer.observe(toolbar);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     const query = toQuery(state);
@@ -171,7 +159,8 @@ export function App({ data }: { data: Data }) {
   );
 
   return (
-    <div className="app">
+    // With the table, the page stays put and only the table (or the stats) scrolls.
+    <div className={table ? "app pinned" : "app"}>
       <header className="masthead">
         <img src="/laserjuke.webp" alt="Laser Juke Explorer" width={936} height={180} />
       </header>
@@ -182,7 +171,7 @@ export function App({ data }: { data: Data }) {
           </aside>
         )}
         <main className="main">
-          <div className="toolbar" ref={toolbarRef}>
+          <div className="toolbar">
             <div className="search">
               <input
                 type="search"
@@ -243,15 +232,14 @@ export function App({ data }: { data: Data }) {
             ) : (
               <div className="summary-actions">
                 {canExpand && (
-                  <label className="switch small">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      checked={state.wholeDiscs}
-                      onChange={(event) => update({ wholeDiscs: event.target.checked })}
-                    />
-                    <span>All tracks</span>
-                  </label>
+                  <button
+                    type="button"
+                    className="chip-toggle"
+                    aria-pressed={state.wholeDiscs}
+                    onClick={() => update({ wholeDiscs: !state.wholeDiscs })}
+                  >
+                    All tracks
+                  </button>
                 )}
                 {!table && (
                   <label className="sort-select">

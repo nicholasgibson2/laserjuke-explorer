@@ -46,7 +46,7 @@ export const FIELD_LABELS: Record<FilterField, string> = {
   country: "Country",
   artist: "Artist",
   title: "Title",
-  name: "Name",
+  name: "Disc",
 };
 
 /** The pasted list, always offered next to the file lists. */

@@ -42,7 +42,7 @@ test("cascading filters narrow the results and stay in the URL", async ({ page }
   await expect(summary(page)).toHaveText(text);
 
   await openFilters(page);
-  await page.getByRole("switch", { name: "Show stats" }).check();
+  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Stats" }).click();
   await closeFilters(page);
   await expect(page).toHaveURL(/view=stats/);
   await expect(page.getByRole("heading", { name: "Top artists" })).toBeVisible();
@@ -67,7 +67,7 @@ test("an artist matches their collabs, and old spellings in links still work", a
 test("discs only collapses songs", async ({ page }) => {
   await page.goto("/?series=Laser+Juke&artist=Madonna");
   await openFilters(page);
-  await page.getByRole("switch", { name: "Discs only" }).check();
+  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Discs" }).click();
   await closeFilters(page);
   await expect(page).toHaveURL(/discs=1/);
   await expect(page.locator(".songs")).toHaveCount(0);
@@ -102,7 +102,7 @@ test("all tracks adds the other songs on matching discs and marks the matches", 
   const matches = page.locator(".match");
   await expect(page.locator(".other")).toHaveCount(0);
 
-  await page.getByRole("switch", { name: "All tracks" }).check();
+  await page.getByRole("button", { name: "All tracks" }).click();
   await expect(page).toHaveURL(/whole=1/);
   await expect(summary(page)).toHaveText(text);
   await expect(matches.first()).toContainText("Bohemian Rhapsody");
@@ -111,7 +111,7 @@ test("all tracks adds the other songs on matching discs and marks the matches", 
   await page.reload();
   await expect(page.locator(".other").first()).toBeVisible();
   await page.getByRole("searchbox").fill("");
-  await expect(page.getByRole("switch", { name: "All tracks" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "All tracks" })).toHaveCount(0);
   await expect(page.locator(".other")).toHaveCount(0);
 });
 
