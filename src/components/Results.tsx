@@ -228,12 +228,15 @@ function Table({ view, sets, matches, sort, onSort }: Props) {
         {virtualizer.getVirtualItems().map((item) => {
           const row = rows[item.index];
           const refs = refsOf(row);
+          // A song row whose disc differs from the row above starts a new disc.
+          const discStart =
+            view.kind === "songs" && item.index > 0 && rows[item.index - 1].disc !== row.disc;
           return (
             <div
               key={item.key}
               role="row"
               aria-rowindex={item.index + 2}
-              className={`table-row ${matchClass(matches, row.id)}`}
+              className={`table-row ${matchClass(matches, row.id)}${discStart ? " disc-start" : ""}`}
               style={{
                 transform: `translateY(${item.start - scrollMargin}px)`,
                 height: ROW_HEIGHT,
