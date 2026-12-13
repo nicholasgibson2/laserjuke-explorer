@@ -54,6 +54,15 @@ export function Filters({
           />
           <span>Discs only</span>
         </label>
+        <label className="switch">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={state.view === "stats"}
+            onChange={(event) => onChange({ view: event.target.checked ? "stats" : "results" })}
+          />
+          <span>Show stats</span>
+        </label>
       </section>
 
       <section className="filter-group" aria-labelledby="filters-lists">

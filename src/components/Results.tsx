@@ -35,6 +35,8 @@ export const refsOf = (row: Row | DiscRow) => ("refs" in row ? row.refs : [row.d
 interface Props {
   view: ViewRows;
   sets: Map<string, Set<string>>;
+  /** Songs the search found, when whole discs are shown; the rest are dimmed. */
+  matches: Set<number> | null;
   sort: Sort;
   onSort: (sort: Sort) => void;
   wide: boolean;
@@ -79,6 +81,9 @@ function Badges({ sets, refs }: { sets: Map<string, Set<string>>; refs: string[]
   );
 }
 
+const matchClass = (matches: Set<number> | null, id: number) =>
+  matches ? (matches.has(id) ? "match" : "other") : "";
+
 const when = (disc: Disc) =>
   [disc.month ? MONTHS[disc.month - 1] : null, disc.year].filter(Boolean).join(" ");
 
@@ -90,7 +95,7 @@ interface Card {
 }
 
 /** Phones: one card per disc, its songs listed under it. */
-function Cards({ view, sets }: Props) {
+function Cards({ view, sets, matches }: Props) {
   const cards = useMemo(() => {
     const result: Card[] = [];
     if (view.kind === "discs") {
@@ -139,7 +144,7 @@ function Cards({ view, sets }: Props) {
             {card.songs.length > 0 && (
               <ol className="songs">
                 {card.songs.map((row) => (
-                  <li key={row.id}>
+                  <li key={row.id} className={matchClass(matches, row.id)}>
                     <span className="pos">{row.position}</span>
                     <span className="song">
                       <span className="artist">{row.artist}</span>
@@ -169,7 +174,7 @@ const COLUMN_WIDTHS: Record<Column["key"], string> = {
 };
 
 /** Wider screens: the Streamlit table, sortable by any column. */
-function Table({ view, sets, sort, onSort }: Props) {
+function Table({ view, sets, matches, sort, onSort }: Props) {
   const columns = columnsFor(view.kind);
   const lists = [...sets.keys()];
   const template = [
@@ -228,7 +233,7 @@ function Table({ view, sets, sort, onSort }: Props) {
               key={item.key}
               role="row"
               aria-rowindex={item.index + 2}
-              className="table-row"
+              className={`table-row ${matchClass(matches, row.id)}`}
               style={{
                 transform: `translateY(${item.start - scrollMargin}px)`,
                 height: ROW_HEIGHT,

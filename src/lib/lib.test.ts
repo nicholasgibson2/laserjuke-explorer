@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import raw from "../generated/data.json";
-import { cascade, discsOnly, evaluate, loadData, rotateAfter, search, sortRows } from "./filter";
+import {
+  cascade,
+  discsOnly,
+  evaluate,
+  loadData,
+  rotateAfter,
+  search,
+  sortRows,
+  wholeDiscs,
+} from "./filter";
 import { normalizeReference, parseCustomList } from "./normalize";
 import { computeStats } from "./stats";
 import { CUSTOM_LIST, type RawData } from "./types";
@@ -126,6 +135,13 @@ describe("search", () => {
     expect(search(data.rows, "sting euro").map((row) => row.id)).toEqual([0]);
     expect(search(data.rows, "  ")).toHaveLength(data.rows.length);
   });
+
+  it("expands matches to every song on their discs, in the order discs first match", () => {
+    const matches = search(data.rows, "vogue");
+    expect(matches.map((row) => row.id)).toEqual([4, 5]);
+    expect(wholeDiscs(data.rows, matches).map((row) => row.id)).toEqual([3, 4, 5]);
+    expect(wholeDiscs(data.rows, [])).toEqual([]);
+  });
 });
 
 describe("normalize", () => {
@@ -191,6 +207,7 @@ describe("url", () => {
       selections: { ...none(), artist: ["Earth, Wind & Fire", "Sting"] },
       query: "gold",
       discsOnly: true,
+      wholeDiscs: true,
       view: "stats" as const,
       sort: { key: "artist" as const, desc: true },
     };
