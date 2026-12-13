@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 const summary = (page: Page) => page.locator(".summary");
 
-/** Opens the filter sheet on phones; the sidebar is always open on desktop. */
+/** Opens the filter sheet on phones, or the sidebar on desktop if it was collapsed. */
 async function openFilters(page: Page) {
   await expect(summary(page)).toBeVisible();
-  const button = page.getByRole("button", { name: /^Filters/ });
-  if (await button.isVisible()) await button.click();
+  const button = page.getByRole("button", { name: /Filters/ });
+  if ((await button.getAttribute("aria-expanded")) === "false") await button.click();
 }
 
 async function closeFilters(page: Page) {
@@ -41,7 +41,10 @@ test("cascading filters narrow the results and stay in the URL", async ({ page }
   await page.reload();
   await expect(summary(page)).toHaveText(text);
 
-  await page.getByRole("button", { name: "Stats" }).click();
+  await openFilters(page);
+  await page.getByRole("switch", { name: "Show stats" }).check();
+  await closeFilters(page);
+  await expect(page).toHaveURL(/view=stats/);
   await expect(page.getByRole("heading", { name: "Top artists" })).toBeVisible();
   await expect(page.locator(".stat-table").first().locator("tbody tr").first()).toContainText(
     "Unique Artists",
@@ -51,7 +54,7 @@ test("cascading filters narrow the results and stay in the URL", async ({ page }
 test("discs only collapses songs", async ({ page }) => {
   await page.goto("/?series=Laser+Juke&artist=Madonna");
   await openFilters(page);
-  await page.getByRole("switch").check();
+  await page.getByRole("switch", { name: "Discs only" }).check();
   await closeFilters(page);
   await expect(page).toHaveURL(/discs=1/);
   await expect(page.locator(".songs")).toHaveCount(0);
@@ -76,4 +79,46 @@ test("search matches across artist and title", async ({ page }) => {
   await page.getByRole("searchbox").fill("bohemian queen");
   await expect(summary(page)).not.toHaveText(/^18,/);
   await expect(page.getByText("Bohemian Rhapsody").first()).toBeVisible();
+});
+
+test("all tracks adds the other songs on matching discs and marks the matches", async ({
+  page,
+}) => {
+  await page.goto("/?q=bohemian+rhapsody");
+  const text = await summary(page).innerText();
+  const matches = page.locator(".match");
+  await expect(page.locator(".other")).toHaveCount(0);
+
+  await page.getByRole("switch", { name: "All tracks" }).check();
+  await expect(page).toHaveURL(/whole=1/);
+  await expect(summary(page)).toHaveText(text);
+  await expect(matches.first()).toContainText("Bohemian Rhapsody");
+  await expect(page.locator(".other").first()).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator(".other").first()).toBeVisible();
+  await page.getByRole("searchbox").fill("");
+  await expect(page.getByRole("switch", { name: "All tracks" })).toHaveCount(0);
+  await expect(page.locator(".other")).toHaveCount(0);
+});
+
+test("Download CSV is offered on desktop only", async ({ page }, info) => {
+  const phone = info.project.name === "phone";
+  await page.goto("/");
+  await expect(summary(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download CSV" })).toHaveCount(phone ? 0 : 1);
+});
+
+test("the desktop filter sidebar starts closed, opens and remembers it", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "Phones use the filter sheet");
+  await page.goto("/");
+  const toggle = page.getByRole("button", { name: /Filters/ });
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(page.locator(".sidebar")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".sidebar")).toBeVisible();
+  await toggle.click();
+  await expect(page.locator(".sidebar")).toHaveCount(0);
 });

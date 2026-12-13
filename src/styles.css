@@ -102,6 +102,10 @@ button {
     align-items: start;
   }
 
+  .layout.full {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .sidebar {
     position: sticky;
     top: 0;
@@ -189,6 +193,26 @@ button {
   justify-content: center;
 }
 
+/* Desktop: a hamburger at the start of the toolbar opens and closes the sidebar. */
+.menu-button {
+  position: relative;
+  order: -1;
+  justify-content: center;
+  width: var(--tap);
+  padding: 0;
+}
+
+.menu-button[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.menu-button .pill {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}
+
 .pill {
   min-width: 1.4rem;
   padding: 0 0.35rem;
@@ -198,37 +222,6 @@ button {
   font-size: 0.8rem;
   line-height: 1.4rem;
   text-align: center;
-}
-
-.segmented {
-  display: flex;
-  flex: 1;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-@media (min-width: 1024px) {
-  .segmented {
-    flex: 0 0 auto;
-  }
-}
-
-.segmented button {
-  flex: 1;
-  min-height: calc(var(--tap) - 8px);
-  padding: 0 1rem;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.segmented button[aria-pressed="true"] {
-  background: var(--surface-2);
-  color: var(--text);
 }
 
 .link-button {
@@ -458,6 +451,17 @@ button {
   background: #fff;
 }
 
+.switch.small {
+  min-height: 36px;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.switch.small:has(input:checked) {
+  color: var(--text);
+}
+
 .custom-list {
   width: 100%;
   margin-top: -0.55rem;
@@ -595,6 +599,23 @@ button {
   font-size: 0.925rem;
 }
 
+/* All tracks: the songs the search found stand out, the rest of each disc recedes. */
+.songs li.match {
+  margin-inline: -0.85rem;
+  padding-inline: calc(0.85rem - 3px) 0.85rem;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.songs li.other,
+.table-row.other {
+  color: var(--muted);
+}
+
+.songs li.other .artist {
+  font-weight: 400;
+}
+
 .pos {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -690,6 +711,15 @@ button {
 
 .table-row:hover {
   background: var(--surface);
+}
+
+.table-row.match {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.table-row.match:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .table-row > div {

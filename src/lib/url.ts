@@ -20,6 +20,7 @@ export function defaultState(): FilterState {
     selections: { series: [], country: [], artist: [], title: [], name: [] },
     query: "",
     discsOnly: false,
+    wholeDiscs: false,
     view: "results",
     sort: { key: "default", desc: false },
   };
@@ -37,6 +38,7 @@ export function fromQuery(search: string): FilterState {
   for (const field of FILTER_FIELDS) state.selections[field] = values(params, field);
   state.query = params.get("q") ?? "";
   state.discsOnly = params.get("discs") === "1";
+  state.wholeDiscs = params.get("whole") === "1";
   state.view = params.get("view") === "stats" ? "stats" : "results";
   const sort = params.get("sort") as SortKey | null;
   if (sort && SORT_KEYS.includes(sort))
@@ -56,6 +58,7 @@ export function toQuery(state: FilterState): string {
     state.selections[field].forEach((value) => params.append(field, value));
   if (state.query) params.set("q", state.query);
   if (state.discsOnly) params.set("discs", "1");
+  if (state.wholeDiscs) params.set("whole", "1");
   if (state.view === "stats") params.set("view", "stats");
   if (state.sort.key !== "default") {
     params.set("sort", state.sort.key);

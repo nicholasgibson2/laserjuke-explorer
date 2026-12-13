@@ -168,6 +168,21 @@ export function search(rows: Row[], query: string): Row[] {
   });
 }
 
+/**
+ * Every song on the discs the matches are on, from all rows (other songs on a disc may
+ * not match the search or the artist and title filters), in the order discs first match.
+ */
+export function wholeDiscs(allRows: Row[], matches: Row[]): Row[] {
+  const byDisc = new Map<Disc, Row[]>();
+  for (const row of allRows) {
+    const songs = byDisc.get(row.disc);
+    if (songs) songs.push(row);
+    else byDisc.set(row.disc, [row]);
+  }
+  const discs = new Set(matches.map((row) => row.disc));
+  return [...discs].flatMap((disc) => byDisc.get(disc) ?? []);
+}
+
 type Value = string | number | null;
 
 /** Nulls sort last in either direction, as polars `nulls_last=True`. */

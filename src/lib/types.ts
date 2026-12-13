@@ -63,6 +63,8 @@ export interface FilterState {
   selections: Record<FilterField, string[]>;
   query: string;
   discsOnly: boolean;
+  /** With a search, also list the other songs on each matching disc. */
+  wholeDiscs: boolean;
   view: "results" | "stats";
   sort: Sort;
 }

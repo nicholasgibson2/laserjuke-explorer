@@ -3,13 +3,15 @@ import { Filters } from "./components/Filters";
 import { columnsFor, refsOf, Results, type ViewRows } from "./components/Results";
 import { StatsView } from "./components/StatsView";
 import { useMediaQuery, useStoredString } from "./hooks";
-import { discsOnly, evaluate, listNames, search, sortRows } from "./lib/filter";
+import { discsOnly, evaluate, listNames, search, sortRows, wholeDiscs } from "./lib/filter";
 import { parseCustomList } from "./lib/normalize";
 import { computeStats } from "./lib/stats";
 import { CUSTOM_LIST, FILTER_FIELDS, type Data, type FilterState, type SortKey } from "./lib/types";
 import { defaultState, fromQuery, toQuery } from "./lib/url";
 
 const CUSTOM_KEY = "laserjuke-custom-list";
+// Desktop filter sidebar, closed until opened.
+const SIDEBAR_KEY = "laserjuke-filters-open";
 
 const SORT_LABELS: Record<SortKey, string> = {
   default: "Newest first",
@@ -27,15 +29,22 @@ function csvCell(value: string) {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-function download(view: ViewRows, sets: Map<string, Set<string>>) {
+function download(view: ViewRows, sets: Map<string, Set<string>>, matches: Set<number> | null) {
   const columns = columnsFor(view.kind);
   const lists = [...sets];
-  const lines = [[...columns.map((column) => column.label), ...lists.map(([name]) => name)]];
+  const lines = [
+    [
+      ...columns.map((column) => column.label),
+      ...lists.map(([name]) => name),
+      ...(matches ? ["Match"] : []),
+    ],
+  ];
   for (const row of view.rows) {
     const refs = refsOf(row);
     lines.push([
       ...columns.map((column) => column.value(row)),
       ...lists.map(([, set]) => (refs.some((ref) => set.has(ref)) ? "true" : "false")),
+      ...(matches ? [matches.has(row.id) ? "true" : "false"] : []),
     ]);
   }
   const blob = new Blob([lines.map((line) => line.map(csvCell).join(",")).join("\n")], {
@@ -68,6 +77,8 @@ export function App({ data }: { data: Data }) {
   );
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useStoredString(SIDEBAR_KEY);
+  const sidebar = wide && sidebarOpen === "1";
   const toolbarRef = useRef<HTMLDivElement>(null);
 
   // The table header sticks just under the toolbar, whose height depends on wrapping.
@@ -100,12 +111,22 @@ export function App({ data }: { data: Data }) {
   const evaluated = useMemo(() => evaluate(data, customSet, state), [data, customSet, state]);
   const query = useDeferredValue(state.query);
   const rows = useMemo(() => search(evaluated.cascade.rows, query), [evaluated, query]);
+  // All tracks: every song on the discs the search found, the found ones highlighted.
+  const canExpand = query.trim() !== "" && !state.discsOnly;
+  const expanded = canExpand && state.wholeDiscs;
+  const matches = useMemo(
+    () => (expanded ? new Set(rows.map((row) => row.id)) : null),
+    [expanded, rows],
+  );
   const view: ViewRows = useMemo(
     () =>
       state.discsOnly
         ? { kind: "discs", rows: discsOnly(rows, state.sort) }
-        : { kind: "songs", rows: sortRows(rows, state.sort) },
-    [rows, state.discsOnly, state.sort],
+        : {
+            kind: "songs",
+            rows: sortRows(expanded ? wholeDiscs(data.rows, rows) : rows, state.sort),
+          },
+    [data, rows, expanded, state.discsOnly, state.sort],
   );
   const stats = useMemo(
     () => (state.view === "stats" ? computeStats(rows, evaluated.sets) : null),
@@ -154,8 +175,12 @@ export function App({ data }: { data: Data }) {
       <header className="masthead">
         <img src="/laserjuke.webp" alt="Laser Juke Explorer" width={936} height={180} />
       </header>
-      <div className="layout">
-        {wide && <aside className="sidebar">{filters}</aside>}
+      <div className={sidebar ? "layout" : "layout full"}>
+        {sidebar && (
+          <aside className="sidebar" id="filters-panel" aria-label="Filters">
+            {filters}
+          </aside>
+        )}
         <main className="main">
           <div className="toolbar" ref={toolbarRef}>
             <div className="search">
@@ -168,7 +193,27 @@ export function App({ data }: { data: Data }) {
                 onChange={(event) => update({ query: event.target.value })}
               />
             </div>
-            {!wide && (
+            {wide ? (
+              <button
+                type="button"
+                className="button menu-button"
+                aria-label="Filters"
+                aria-controls="filters-panel"
+                aria-expanded={sidebar}
+                title={sidebar ? "Hide filters" : "Show filters"}
+                onClick={() => setSidebarOpen(sidebar ? "" : "1")}
+              >
+                <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+                  <path
+                    d="M3 5h14M3 10h14M3 15h14"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                {activeFilters > 0 && <span className="pill">{activeFilters}</span>}
+              </button>
+            ) : (
               <button
                 type="button"
                 className="button filters-button"
@@ -179,26 +224,35 @@ export function App({ data }: { data: Data }) {
                 Filters{activeFilters > 0 && <span className="pill">{activeFilters}</span>}
               </button>
             )}
-            <div className="segmented" role="group" aria-label="View">
-              {(["results", "stats"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={state.view === value}
-                  onClick={() => update({ view: value })}
-                >
-                  {value === "results" ? "Results" : "Stats"}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="summary-bar">
             <p className="summary" aria-live="polite">
               {summary}
             </p>
-            {state.view === "results" && (
+            {state.view === "stats" ? (
               <div className="summary-actions">
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => update({ view: "results" })}
+                >
+                  Back to results
+                </button>
+              </div>
+            ) : (
+              <div className="summary-actions">
+                {canExpand && (
+                  <label className="switch small">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={state.wholeDiscs}
+                      onChange={(event) => update({ wholeDiscs: event.target.checked })}
+                    />
+                    <span>All tracks</span>
+                  </label>
+                )}
                 {!table && (
                   <label className="sort-select">
                     <span className="sr-only">Sort by</span>
@@ -228,14 +282,16 @@ export function App({ data }: { data: Data }) {
                     </select>
                   </label>
                 )}
-                <button
-                  type="button"
-                  className="link-button"
-                  disabled={!view.rows.length}
-                  onClick={() => download(view, evaluated.sets)}
-                >
-                  Download CSV
-                </button>
+                {wide && (
+                  <button
+                    type="button"
+                    className="link-button"
+                    disabled={!view.rows.length}
+                    onClick={() => download(view, evaluated.sets, matches)}
+                  >
+                    Download CSV
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -246,6 +302,7 @@ export function App({ data }: { data: Data }) {
             <Results
               view={view}
               sets={evaluated.sets}
+              matches={matches}
               sort={state.sort}
               onSort={(sort) => update({ sort })}
               wide={table}
