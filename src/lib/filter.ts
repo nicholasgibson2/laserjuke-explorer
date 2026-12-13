@@ -24,15 +24,16 @@ export function loadData(raw: RawData): Data {
     name,
     country,
   }));
-  const rows: Row[] = raw.titles.map(([disc, position, artist, title], id) => ({
+  const rows: Row[] = raw.titles.map(([disc, position, artist, title, artists], id) => ({
     id,
     disc: discs[disc],
     position,
     artist,
+    artists: artists ?? (artist === null ? [] : [artist]),
     title,
   }));
   const lists = new Map(raw.lists.map((list) => [list.name, new Set(list.refs)]));
-  return { discs, rows, lists };
+  return { discs, rows, lists, aliases: new Map(Object.entries(raw.aliases)) };
 }
 
 export function fieldValue(row: Row, field: FilterField): string | null {
@@ -46,6 +47,13 @@ export function fieldValue(row: Row, field: FilterField): string | null {
     default:
       return row[field];
   }
+}
+
+/** The values a select matches a row on: each artist of a collab, one value otherwise. */
+export function fieldValues(row: Row, field: FilterField): string[] {
+  if (field === "artist") return row.artists;
+  const value = fieldValue(row, field);
+  return value === null ? [] : [value];
 }
 
 /** Every list name, sorted, with the pasted Custom list. */
@@ -97,10 +105,7 @@ export function cascade(rows: Row[], selections: Record<FilterField, string[]>):
   let current = rows;
   for (const field of FILTER_FIELDS) {
     const values = new Set<string>();
-    for (const row of current) {
-      const value = fieldValue(row, field);
-      if (value !== null) values.add(value);
-    }
+    for (const row of current) for (const value of fieldValues(row, field)) values.add(value);
     let fieldOptions = [...values].sort(compareText);
     const kept = selections[field].filter((value) => values.has(value));
     if (ROTATED.includes(field)) fieldOptions = rotateAfter(fieldOptions, kept);
@@ -108,10 +113,7 @@ export function cascade(rows: Row[], selections: Record<FilterField, string[]>):
     pruned[field] = kept;
     if (kept.length) {
       const keep = new Set(kept);
-      current = current.filter((row) => {
-        const value = fieldValue(row, field);
-        return value !== null && keep.has(value);
-      });
+      current = current.filter((row) => fieldValues(row, field).some((value) => keep.has(value)));
     }
   }
   return { options, selections: pruned, rows: current };
@@ -140,12 +142,19 @@ export function evaluate(data: Data, custom: Set<string>, state: FilterState): E
   const lists = state.lists.filter((name) => available.has(name));
   const filterOn = state.filterOn.filter((name) => lists.includes(name));
   const sets = listSets(data, custom, lists);
-  const result = cascade(filterOnLists(data.rows, sets, filterOn), state.selections);
+  // Artists picked under an old spelling (bookmarks from before data/artists.csv).
+  const artist = [
+    ...new Set(state.selections.artist.map((name) => data.aliases.get(name) ?? name)),
+  ];
+  const selections = { ...state.selections, artist };
+  const result = cascade(filterOnLists(data.rows, sets, filterOn), selections);
   const same =
     lists.length === state.lists.length &&
     filterOn.length === state.filterOn.length &&
     FILTER_FIELDS.every(
-      (field) => result.selections[field].length === state.selections[field].length,
+      (field) =>
+        result.selections[field].length === state.selections[field].length &&
+        result.selections[field].every((value, i) => value === state.selections[field][i]),
     );
   return {
     state: same ? state : { ...state, lists, filterOn, selections: result.selections },
@@ -160,7 +169,15 @@ export function search(rows: Row[], query: string): Row[] {
   if (!words.length) return rows;
   return rows.filter((row) => {
     const { disc } = row;
-    const text = [row.artist, row.title, disc.name, disc.reference, disc.series, disc.country]
+    const text = [
+      row.artist,
+      ...row.artists,
+      row.title,
+      disc.name,
+      disc.reference,
+      disc.series,
+      disc.country,
+    ]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();

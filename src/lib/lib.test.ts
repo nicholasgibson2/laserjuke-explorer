@@ -37,6 +37,7 @@ const fixture: RawData = {
     { name: "Owned", refs: ["10.04.03.EURO", "E-1"] },
     { name: "Grails", refs: ["10.05.01 AU"] },
   ],
+  aliases: {},
 };
 const data = loadData(fixture);
 const none = () => defaultState().selections;
@@ -199,6 +200,49 @@ describe("stats", () => {
   });
 });
 
+describe("artists", () => {
+  const collabs = loadData({
+    discs: [["Laser Juke", "LJ-1", 1, 2000, "LJ-1", "Europe"]],
+    titles: [
+      [0, "1", "Dr. Dre feat. Snoop Dogg", "Still D.R.E.", ["Dr. Dre", "Snoop Dogg"]],
+      [0, "2", "Snoop Dogg", "Gin and Juice"],
+      [0, "3", "*NSYNC", "Bye Bye Bye"],
+      [0, "4", null, "Untitled"],
+    ],
+    lists: [],
+    aliases: { "N-Sync": "*NSYNC" },
+  });
+
+  it("offers and matches each artist of a collab", () => {
+    expect(collabs.rows[1].artists).toEqual(["Snoop Dogg"]);
+    expect(collabs.rows[3].artists).toEqual([]);
+    expect(cascade(collabs.rows, none()).options.artist).toEqual([
+      "*NSYNC",
+      "Dr. Dre",
+      "Snoop Dogg",
+    ]);
+    const result = cascade(collabs.rows, { ...none(), artist: ["Snoop Dogg"] });
+    expect(result.rows.map((row) => row.title)).toEqual(["Still D.R.E.", "Gin and Juice"]);
+    expect(result.options.title).toEqual(["Gin and Juice", "Still D.R.E."]);
+  });
+
+  it("moves picks made under an old spelling to the new one", () => {
+    const state = { ...defaultState(), lists: [], selections: { ...none(), artist: ["N-Sync"] } };
+    const result = evaluate(collabs, new Set(), state);
+    expect(result.state.selections.artist).toEqual(["*NSYNC"]);
+    expect(result.cascade.rows.map((row) => row.title)).toEqual(["Bye Bye Bye"]);
+  });
+
+  it("counts each artist in the stats", () => {
+    const stats = computeStats(collabs.rows, new Map());
+    expect(stats.summary[0]).toMatchObject({ label: "Unique Artists", total: 4 });
+    expect(stats.artists[0]).toEqual({ rank: 1, artist: "Snoop Dogg", count: 2 });
+    expect(stats.songs.find((song) => song.title === "Still D.R.E.")?.artist).toBe(
+      "Dr. Dre feat. Snoop Dogg",
+    );
+  });
+});
+
 describe("url", () => {
   it("round-trips state, including values with commas", () => {
     const state = {
@@ -219,8 +263,12 @@ describe("url", () => {
 
 describe("real data", () => {
   it("loads and every list reference is a string", () => {
-    const real = loadData(raw as RawData);
+    const real = loadData(raw as unknown as RawData);
     expect(real.rows.length).toBeGreaterThan(10000);
     expect(real.lists.has("Owned")).toBe(true);
+    expect(real.aliases.get("N-Sync")).toBe("*NSYNC");
+    expect(real.rows.every((row) => row.artists.every((name) => name && !name.includes("|")))).toBe(
+      true,
+    );
   });
 });

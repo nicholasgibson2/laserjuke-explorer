@@ -51,6 +51,19 @@ test("cascading filters narrow the results and stay in the URL", async ({ page }
   );
 });
 
+test("an artist matches their collabs, and old spellings in links still work", async ({ page }) => {
+  await page.goto("/");
+  await openFilters(page);
+  await pick(page, "Artist", "dr. dre", "Dr. Dre");
+  await closeFilters(page);
+  await page.getByRole("searchbox").fill("snoop");
+  await expect(page.getByText("Dr. Dre feat. Snoop Dogg").first()).toBeVisible();
+
+  await page.goto("/?artist=N-Sync");
+  await expect(page).toHaveURL(/artist=(\*|%2A)NSYNC/);
+  await expect(summary(page)).not.toHaveText(/^0 songs/);
+});
+
 test("discs only collapses songs", async ({ page }) => {
   await page.goto("/?series=Laser+Juke&artist=Madonna");
   await openFilters(page);
