@@ -13,6 +13,37 @@ interface Props {
   onApplyCustom: (text: string) => void;
 }
 
+/** A row of buttons, one pressed: picks one of a few values. */
+function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: [T, string][];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="segmented-field">
+      <span className="field-label">{label}</span>
+      <div className="segmented" role="group" aria-label={label}>
+        {options.map(([option, text]) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={option === value}
+            onClick={() => onChange(option)}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Filters({
   state,
   options,
@@ -45,24 +76,21 @@ export function Filters({
             onChange={(values) => setSelection(field, values)}
           />
         ))}
-        <label className="switch">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={state.discsOnly}
-            onChange={(event) => onChange({ discsOnly: event.target.checked })}
-          />
-          <span>Discs only</span>
-        </label>
-        <label className="switch">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={state.view === "stats"}
-            onChange={(event) => onChange({ view: event.target.checked ? "stats" : "results" })}
-          />
-          <span>Show stats</span>
-        </label>
+        <Segmented
+          label="Show"
+          value={state.view === "stats" ? "stats" : state.discsOnly ? "discs" : "songs"}
+          options={[
+            ["songs", "Songs"],
+            ["discs", "Discs"],
+            ["stats", "Stats"],
+          ]}
+          onChange={(value) =>
+            onChange({
+              view: value === "stats" ? "stats" : "results",
+              discsOnly: value === "discs",
+            })
+          }
+        />
       </section>
 
       <section className="filter-group" aria-labelledby="filters-lists">

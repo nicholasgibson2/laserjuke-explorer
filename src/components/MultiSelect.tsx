@@ -90,14 +90,6 @@ export function MultiSelect({
     <div className="ms">
       <div className="field-label">
         <label htmlFor={`${id}-input`}>{label}</label>
-        {options.length > 0 && (
-          <span
-            className="count"
-            title={`${options.length.toLocaleString()} ${options.length === 1 ? "option" : "options"}`}
-          >
-            {options.length.toLocaleString()}
-          </span>
-        )}
       </div>
       <div className="ms-control" onClick={() => inputRef.current?.focus()}>
         {selected.map((value) => (
