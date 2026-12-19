@@ -99,8 +99,13 @@ export function App({ data }: { data: Data }) {
   const evaluated = useMemo(() => evaluate(data, customSet, state), [data, customSet, state]);
   const query = useDeferredValue(state.query);
   const rows = useMemo(() => search(evaluated.cascade.rows, query), [evaluated, query]);
-  // All tracks: every song on the discs the search found, the found ones highlighted.
-  const canExpand = query.trim() !== "" && !state.discsOnly;
+  // All tracks: every song on the discs the search or the artist and title filters found,
+  // the found ones highlighted.
+  const canExpand =
+    (query.trim() !== "" ||
+      state.selections.artist.length > 0 ||
+      state.selections.title.length > 0) &&
+    !state.discsOnly;
   const expanded = canExpand && state.wholeDiscs;
   const matches = useMemo(
     () => (expanded ? new Set(rows.map((row) => row.id)) : null),

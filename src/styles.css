@@ -713,6 +713,43 @@ button {
   white-space: nowrap;
 }
 
+.table-head > div[role="columnheader"] {
+  position: relative;
+}
+
+/* Drag handle on a header's right edge for resizing its column. */
+.col-resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  z-index: 1;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.col-resize::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  left: 3px;
+  width: 2px;
+  height: 50%;
+  border-radius: 1px;
+  background: var(--border);
+}
+
+.col-resize:hover::after,
+body.resizing .col-resize::after {
+  background: var(--accent);
+}
+
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
 .table-head button {
   display: flex;
   align-items: center;

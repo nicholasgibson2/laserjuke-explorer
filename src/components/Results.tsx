@@ -1,5 +1,7 @@
 import { useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { useStoredString } from "../hooks";
 import type { DiscRow } from "../lib/filter";
 import type { Disc, Row, Sort, SortKey } from "../lib/types";
 
@@ -173,14 +175,63 @@ const COLUMN_WIDTHS: Record<Column["key"], string> = {
   title: "minmax(0, 2fr)",
 };
 
+const WIDTHS_KEY = "laserjuke-column-widths";
+const MIN_WIDTH = 48;
+
+/** Column widths the reader dragged, in pixels, kept between visits. */
+function useColumnWidths() {
+  const [stored, setStored] = useStoredString(WIDTHS_KEY);
+  const widths = useMemo(() => {
+    try {
+      const parsed: unknown = JSON.parse(stored || "{}");
+      return parsed && typeof parsed === "object" ? (parsed as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  }, [stored]);
+  const setWidth = (key: string, width: number | null) => {
+    const next = { ...widths };
+    if (width === null) delete next[key];
+    else next[key] = Math.round(width);
+    setStored(Object.keys(next).length ? JSON.stringify(next) : "");
+  };
+  return [widths, setWidth] as const;
+}
+
 /** Wider screens: the Streamlit table, sortable by any column, scrolling inside its own box. */
 function Table({ view, sets, matches, sort, onSort }: Props) {
   const columns = columnsFor(view.kind);
   const lists = [...sets.keys()];
+  const [widths, setWidth] = useColumnWidths();
   const template = [
-    ...columns.map((column) => COLUMN_WIDTHS[column.key]),
+    ...columns.map((column) =>
+      widths[column.key] ? `${widths[column.key]}px` : COLUMN_WIDTHS[column.key],
+    ),
     ...lists.map(() => "5rem"),
   ].join(" ");
+
+  // Drag a header's right edge to resize its column; double-click the edge to reset it.
+  const startResize = (key: string, event: ReactPointerEvent<HTMLSpanElement>) => {
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const cell = handle.parentElement;
+    if (!cell) return;
+    const startX = event.clientX;
+    const startWidth = cell.getBoundingClientRect().width;
+    handle.setPointerCapture(event.pointerId);
+    const move = (moveEvent: PointerEvent) =>
+      setWidth(key, Math.max(MIN_WIDTH, startWidth + moveEvent.clientX - startX));
+    const stop = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", stop);
+      handle.removeEventListener("pointercancel", stop);
+      document.body.classList.remove("resizing");
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+    document.body.classList.add("resizing");
+  };
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = view.rows;
@@ -215,6 +266,13 @@ function Table({ view, sets, matches, sort, onSort }: Props) {
                   {sorted ? (sort.desc ? "▼" : "▲") : ""}
                 </span>
               </button>
+              <span
+                className="col-resize"
+                aria-hidden="true"
+                title="Drag to resize, double-click to reset"
+                onPointerDown={(event) => startResize(column.key, event)}
+                onDoubleClick={() => setWidth(column.key, null)}
+              />
             </div>
           );
         })}
